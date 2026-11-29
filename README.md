@@ -10,14 +10,22 @@ Acknowledgement happens on the thermostat itself (or the ecobee app); the next p
 |---|---|---|---|
 | `ECOBEE_API_KEY` | yes | | From your ecobee developer app (scope: Smart Read) |
 | `ECOBEE_REFRESH_TOKEN` | no | | Skip first-run PIN auth if you already have one |
+| `MQTT_CA_CERT` | no | | Path to a CA certificate (PEM) to verify the broker against, for a private CA |
+| `MQTT_CLIENT_CERT` | no | | Path to a client certificate (PEM) for brokers that require one. Needs `MQTT_CLIENT_KEY` |
+| `MQTT_CLIENT_KEY` | no | | Path to the client certificate's private key (PEM, unencrypted) |
 | `MQTT_DISCOVERY_PREFIX` | no | `homeassistant` | |
 | `MQTT_HOST` | yes | | |
 | `MQTT_PASSWORD` | no | | |
 | `MQTT_PORT` | no | `1883` | |
+| `MQTT_TLS` | no | `false` | Connect over TLS, verifying the broker against the system trust store. Implied by `MQTT_CA_CERT` / `MQTT_CLIENT_CERT` / `MQTT_CLIENT_KEY` |
 | `MQTT_TOPIC_PREFIX` | no | `ecobeeAlerts2mqtt` | |
 | `MQTT_USERNAME` | no | | |
 | `POLL_INTERVAL_SECONDS` | no | `300` | |
 | `TOKEN_FILE_PATH` | no | `/data/ecobee_token.json` | Mount `/data` as a volume so the refresh token survives restarts |
+
+### TLS
+
+Set `MQTT_PORT` to the broker's TLS listener (usually `8883`); the broker's certificate must match `MQTT_HOST`. Mount the certificate files into the container (e.g. `./certs:/certs:ro`) and point the variables at them (`/certs/ca.crt`). With a client certificate, `MQTT_USERNAME` / `MQTT_PASSWORD` can be left out if the broker uses the certificate as the login. Certificates are read once at startup, so restart after renewing them.
 
 ## First run
 

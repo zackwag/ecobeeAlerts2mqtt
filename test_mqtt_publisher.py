@@ -147,3 +147,38 @@ class TestClose:
         publisher.close()
         publisher.client.loop_stop.assert_called_once()
         publisher.client.disconnect.assert_called_once()
+
+
+class TestMqttPublisherTls:
+    def _make(self, tls):
+        return MqttPublisher(
+            host="broker",
+            port=8883,
+            username=None,
+            password=None,
+            discovery_prefix="ha",
+            topic_prefix="tp",
+            tls=tls,
+        )
+
+    def test_no_tls_by_default(self):
+        with patch("mqtt_publisher.mqtt.Client") as MockClient:
+            self._make(None)
+            MockClient.return_value.tls_set.assert_not_called()
+
+    def test_tls_set_before_connect(self):
+        tls = {"ca_certs": "/certs/ca.crt", "certfile": None, "keyfile": None}
+        with patch("mqtt_publisher.mqtt.Client") as MockClient:
+            self._make(tls)
+            client = MockClient.return_value
+            client.tls_set.assert_called_once_with(**tls)
+            assert [c[0] for c in client.method_calls].index("tls_set") < [
+                c[0] for c in client.method_calls
+            ].index("connect")
+
+    def test_bad_cert_exits_cleanly(self):
+        with patch("mqtt_publisher.mqtt.Client") as MockClient:
+            MockClient.return_value.tls_set.side_effect = FileNotFoundError("/certs/ca.crt")
+            with pytest.raises(SystemExit):
+                self._make({"ca_certs": "/certs/ca.crt", "certfile": None, "keyfile": None})
+            MockClient.return_value.connect.assert_not_called()
