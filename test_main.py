@@ -7,6 +7,7 @@ from main import (
     _EQUIPMENT_TYPE_TO_ALERT_NUMBER,
     _REMINDER_NAMES,
     _load_token,
+    _mqtt_tls_from_env,
     _require_env,
     _save_token,
 )
@@ -312,3 +313,87 @@ class TestMqttPort:
             main()
 
         assert MockPub.call_args.kwargs["port"] == 1883
+
+
+# --- MQTT TLS env vars ---
+
+
+class TestMqttTlsFromEnv:
+    def test_off_by_default(self):
+        assert _mqtt_tls_from_env({}) is None
+
+    @pytest.mark.parametrize("val", ["false", "0", "no", ""])
+    def test_explicit_false_is_off(self, val):
+        assert _mqtt_tls_from_env({"MQTT_TLS": val}) is None
+
+    @pytest.mark.parametrize("val", ["true", "TRUE", "1", "yes"])
+    def test_flag_uses_system_trust_store(self, val):
+        assert _mqtt_tls_from_env({"MQTT_TLS": val}) == {
+            "ca_certs": None,
+            "certfile": None,
+            "keyfile": None,
+        }
+
+    def test_ca_cert_implies_tls(self):
+        assert _mqtt_tls_from_env({"MQTT_CA_CERT": "/certs/ca.crt"}) == {
+            "ca_certs": "/certs/ca.crt",
+            "certfile": None,
+            "keyfile": None,
+        }
+
+    def test_client_certificate(self):
+        env = {
+            "MQTT_CA_CERT": "/certs/ca.crt",
+            "MQTT_CLIENT_CERT": "/certs/client.crt",
+            "MQTT_CLIENT_KEY": "/certs/client.key",
+        }
+        assert _mqtt_tls_from_env(env) == {
+            "ca_certs": "/certs/ca.crt",
+            "certfile": "/certs/client.crt",
+            "keyfile": "/certs/client.key",
+        }
+
+    @pytest.mark.parametrize("only", ["MQTT_CLIENT_CERT", "MQTT_CLIENT_KEY"])
+    def test_cert_and_key_must_be_set_together(self, only):
+        with pytest.raises(ValueError, match="must be set together"):
+            _mqtt_tls_from_env({only: "/certs/client.pem"})
+
+    def test_false_with_cert_files_is_rejected(self):
+        with pytest.raises(ValueError, match="MQTT_TLS is false but MQTT_CA_CERT"):
+            _mqtt_tls_from_env({"MQTT_TLS": "false", "MQTT_CA_CERT": "/certs/ca.crt"})
+
+    def test_unrecognized_value_is_rejected(self):
+        with pytest.raises(ValueError, match="true or false"):
+            _mqtt_tls_from_env({"MQTT_TLS": "ture"})
+
+
+class TestMainTls:
+    @patch("main.time.sleep", side_effect=StopIteration)
+    @patch("main.MqttPublisher")
+    @patch("main.EcobeeClient")
+    def test_passes_tls_to_publisher(self, MockClient, MockPub, mock_sleep, monkeypatch):
+        monkeypatch.setenv("ECOBEE_API_KEY", "key")
+        monkeypatch.setenv("MQTT_HOST", "mqtt")
+        monkeypatch.setenv("ECOBEE_REFRESH_TOKEN", "rt")
+        monkeypatch.setenv("MQTT_CA_CERT", "/certs/ca.crt")
+        MockClient.return_value.refresh_token = "rt"
+        MockClient.return_value.get_thermostats_with_alerts.return_value = []
+
+        from main import main
+
+        with pytest.raises(StopIteration):
+            main()
+
+        assert MockPub.call_args.kwargs["tls"]["ca_certs"] == "/certs/ca.crt"
+
+    @patch("main.MqttPublisher")
+    def test_invalid_tls_config_exits(self, MockPub, monkeypatch):
+        monkeypatch.setenv("ECOBEE_API_KEY", "key")
+        monkeypatch.setenv("MQTT_HOST", "mqtt")
+        monkeypatch.setenv("MQTT_CLIENT_CERT", "/certs/client.crt")
+
+        from main import main
+
+        with pytest.raises(SystemExit):
+            main()
+        MockPub.assert_not_called()

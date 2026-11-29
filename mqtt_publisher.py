@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 
 import paho.mqtt.client as mqtt
 
@@ -19,12 +20,19 @@ class MqttPublisher:
         password: str | None,
         discovery_prefix: str,
         topic_prefix: str,
+        tls: dict | None = None,
     ):
         self.discovery_prefix = discovery_prefix
         self.topic_prefix = topic_prefix
         self.client = mqtt.Client(client_id="ecobeeAlerts2mqtt")
         if username:
             self.client.username_pw_set(username, password)
+        if tls:
+            try:
+                self.client.tls_set(**tls)
+            except OSError as exc:  # covers ssl.SSLError (bad cert/key) and missing files
+                _LOGGER.error("Failed to set up MQTT TLS: %s", exc)
+                sys.exit(1)
         self.client.connect(host, port, keepalive=60)
         self.client.loop_start()
 

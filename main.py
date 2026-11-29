@@ -6,10 +6,14 @@ Env vars (all required unless noted):
   ECOBEE_REFRESH_TOKEN      optional; if unset and no token file exists yet,
                             the service blocks on first run and walks you
                             through ecobee's PIN authorization in the logs
+  MQTT_CA_CERT              optional, CA certificate (PEM) for a private CA
+  MQTT_CLIENT_CERT          optional, client certificate (PEM); needs MQTT_CLIENT_KEY
+  MQTT_CLIENT_KEY           optional, client certificate's private key (PEM)
   MQTT_DISCOVERY_PREFIX     optional, default "homeassistant"
   MQTT_HOST
   MQTT_PASSWORD             optional
   MQTT_PORT                 optional, default 1883
+  MQTT_TLS                  optional, default false; implied by the cert vars
   MQTT_TOPIC_PREFIX         optional, default "ecobeeAlerts2mqtt"
   MQTT_USERNAME             optional
   POLL_INTERVAL_SECONDS     optional, default 300
@@ -72,6 +76,34 @@ def _require_env(name: str) -> str:
     return value
 
 
+_TLS_TRUE = ("true", "1", "yes")
+_TLS_FALSE = ("false", "0", "no")
+
+
+def _mqtt_tls_from_env(environ) -> dict | None:
+    """Return paho tls_set() kwargs from the MQTT_TLS / MQTT_*_CERT / MQTT_CLIENT_KEY
+    env vars, or None for plain TCP. Raises ValueError on a conflicting combination."""
+    raw = environ.get("MQTT_TLS", "").strip().lower()
+    if raw and raw not in _TLS_TRUE + _TLS_FALSE:
+        raise ValueError(f"MQTT_TLS must be true or false, got {environ['MQTT_TLS']!r}")
+    files = {
+        name: environ.get(name) or None
+        for name in ("MQTT_CA_CERT", "MQTT_CLIENT_CERT", "MQTT_CLIENT_KEY")
+    }
+    set_files = [name for name, path in files.items() if path]
+    if raw in _TLS_FALSE and set_files:
+        raise ValueError(f"MQTT_TLS is false but {', '.join(set_files)} is set")
+    if bool(files["MQTT_CLIENT_CERT"]) != bool(files["MQTT_CLIENT_KEY"]):
+        raise ValueError("MQTT_CLIENT_CERT and MQTT_CLIENT_KEY must be set together")
+    if raw not in _TLS_TRUE and not set_files:
+        return None
+    return {
+        "ca_certs": files["MQTT_CA_CERT"],
+        "certfile": files["MQTT_CLIENT_CERT"],
+        "keyfile": files["MQTT_CLIENT_KEY"],
+    }
+
+
 def _load_token(token_file_path: str) -> str | None:
     if os.path.exists(token_file_path):
         with open(token_file_path, encoding="utf-8") as f:
@@ -127,6 +159,11 @@ def main() -> None:
     mqtt_topic_prefix = os.environ.get("MQTT_TOPIC_PREFIX", "ecobeeAlerts2mqtt")
     poll_interval_seconds = int(os.environ.get("POLL_INTERVAL_SECONDS", "300"))
     token_file_path = os.environ.get("TOKEN_FILE_PATH", "/data/ecobee_token.json")
+    try:
+        mqtt_tls = _mqtt_tls_from_env(os.environ)
+    except ValueError as exc:
+        _LOGGER.error("Invalid MQTT TLS config: %s", exc)
+        sys.exit(1)
 
     refresh_token = os.environ.get("ECOBEE_REFRESH_TOKEN") or _load_token(token_file_path)
     client = EcobeeClient(api_key, refresh_token)
@@ -141,6 +178,7 @@ def main() -> None:
         password=mqtt_password,
         discovery_prefix=mqtt_discovery_prefix,
         topic_prefix=mqtt_topic_prefix,
+        tls=mqtt_tls,
     )
 
     known_object_ids: set[str] = set()
