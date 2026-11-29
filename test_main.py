@@ -285,3 +285,30 @@ class TestAlertProcessing:
         with open(token_file) as f:
             data = json.load(f)
         assert data["refresh_token"] == "new-rt"
+
+
+# --- MQTT_PORT ---
+
+
+class TestMqttPort:
+    @pytest.mark.parametrize("val", [None, ""])
+    @patch("main.time.sleep", side_effect=StopIteration)
+    @patch("main.MqttPublisher")
+    @patch("main.EcobeeClient")
+    def test_defaults_to_1883(self, MockClient, MockPub, mock_sleep, monkeypatch, val):
+        monkeypatch.setenv("ECOBEE_API_KEY", "key")
+        monkeypatch.setenv("MQTT_HOST", "mqtt")
+        monkeypatch.setenv("ECOBEE_REFRESH_TOKEN", "rt")
+        if val is None:
+            monkeypatch.delenv("MQTT_PORT", raising=False)
+        else:
+            monkeypatch.setenv("MQTT_PORT", val)
+        MockClient.return_value.refresh_token = "rt"
+        MockClient.return_value.get_thermostats_with_alerts.return_value = []
+
+        from main import main
+
+        with pytest.raises(StopIteration):
+            main()
+
+        assert MockPub.call_args.kwargs["port"] == 1883

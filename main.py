@@ -120,7 +120,7 @@ def _bootstrap_auth(client: EcobeeClient, token_file_path: str) -> None:
 def main() -> None:
     api_key = _require_env("ECOBEE_API_KEY")
     mqtt_host = _require_env("MQTT_HOST")
-    mqtt_port = int(os.environ.get("MQTT_PORT", "1883"))
+    mqtt_port = int(os.environ.get("MQTT_PORT") or "1883")
     mqtt_username = os.environ.get("MQTT_USERNAME")
     mqtt_password = os.environ.get("MQTT_PASSWORD")
     mqtt_discovery_prefix = os.environ.get("MQTT_DISCOVERY_PREFIX", "homeassistant")
