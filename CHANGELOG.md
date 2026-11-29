@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/zackwag/ecobeeAlerts2mqtt/compare/v1.2.2...v1.3.0) (2026-11-29)
+
+
+### Features
+
+* TLS and client certificate options for the MQTT connection ([#28](https://github.com/zackwag/ecobeeAlerts2mqtt/issues/28)) ([cd20e1d](https://github.com/zackwag/ecobeeAlerts2mqtt/commit/cd20e1d3552e3bec8d4904b16fdb4395d3398def))
+
+
+### Bug Fixes
+
+* treat an empty MQTT_PORT as unset ([#27](https://github.com/zackwag/ecobeeAlerts2mqtt/issues/27)) ([e1ce964](https://github.com/zackwag/ecobeeAlerts2mqtt/commit/e1ce9646cfb65977fa0df3113286fa516b6ddb0a))
+
 ## [1.2.2](https://github.com/zackwag/ecobeeAlerts2mqtt/compare/v1.2.1...v1.2.2) (2026-11-11)
 
 
