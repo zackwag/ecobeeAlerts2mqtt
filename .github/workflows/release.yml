@@ -14,6 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: docker/setup-qemu-action@v4
+
+      - uses: docker/setup-buildx-action@v4
+
       - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
@@ -33,7 +37,30 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      # The ha-addons app builds FROM this image, so bump its base once the image is pushed.
+      - name: Open bridge bump PR in ha-addons
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ secrets.HA_ADDONS_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          case "$VERSION" in
+            *.0) TITLE="feat(ecobeealerts2mqtt): update to $VERSION" ;;
+            *) TITLE="fix(ecobeealerts2mqtt): update to $VERSION" ;;
+          esac
+          gh auth setup-git
+          gh repo clone zackwag/ha-addons ha-addons -- --depth 1
+          cd ha-addons
+          git switch -c "ecobeealerts2mqtt/v$VERSION"
+          sed -i "s|^FROM zackwag/ecobeealerts2mqtt:.*|FROM zackwag/ecobeealerts2mqtt:$VERSION|" ecobeealerts2mqtt/Dockerfile
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -am "$TITLE"
+          git push -u origin HEAD
+          gh pr create --title "$TITLE" \
+            --body "Release notes: https://github.com/zackwag/ecobeeAlerts2mqtt/releases/tag/v$VERSION"

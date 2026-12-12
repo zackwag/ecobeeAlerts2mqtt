@@ -105,6 +105,22 @@ def _mqtt_tls_from_env(environ) -> dict | None:
     }
 
 
+def _load_addon_options(environ, path: str = "/data/options.json") -> None:
+    """As a Home Assistant app, the Supervisor writes options here instead of setting
+    env vars. Copy them in as upper-cased env vars; anything already set wins."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            options = json.load(f)
+    except FileNotFoundError:
+        return
+    for key, value in options.items():
+        if value is None or value == "":
+            continue
+        environ.setdefault(
+            key.upper(), str(value).lower() if isinstance(value, bool) else str(value)
+        )
+
+
 def _load_token(token_file_path: str) -> str | None:
     if os.path.exists(token_file_path):
         with open(token_file_path, encoding="utf-8") as f:
@@ -151,6 +167,7 @@ def _bootstrap_auth(client: EcobeeClient, token_file_path: str) -> None:
 
 
 def main() -> None:
+    _load_addon_options(os.environ)
     api_key = _require_env("ECOBEE_API_KEY")
     mqtt_host = _require_env("MQTT_HOST")
     mqtt_port = int(os.environ.get("MQTT_PORT") or "1883")
