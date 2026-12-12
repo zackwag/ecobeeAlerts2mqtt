@@ -3,8 +3,9 @@ Home Assistant via MQTT discovery, one binary_sensor per reminder.
 
 Env vars (all required unless noted):
   ECOBEE_API_KEY            API key from your ecobee developer app
-  ECOBEE_REFRESH_TOKEN      optional; if unset and no token file exists yet,
-                            the service blocks on first run and walks you
+  ECOBEE_REFRESH_TOKEN      optional, only used until the token file exists;
+                            if unset and no token file exists yet, the
+                            service blocks on first run and walks you
                             through ecobee's PIN authorization in the logs
   MQTT_CA_CERT              optional, CA certificate (PEM) for a private CA
   MQTT_CLIENT_CERT          optional, client certificate (PEM); needs MQTT_CLIENT_KEY
@@ -165,7 +166,9 @@ def main() -> None:
         _LOGGER.error("Invalid MQTT TLS config: %s", exc)
         sys.exit(1)
 
-    refresh_token = os.environ.get("ECOBEE_REFRESH_TOKEN") or _load_token(token_file_path)
+    # The saved file wins: ecobee rotates the token on every use, so the env var
+    # goes stale after the first poll and only seeds the file.
+    refresh_token = _load_token(token_file_path) or os.environ.get("ECOBEE_REFRESH_TOKEN")
     client = EcobeeClient(api_key, refresh_token)
 
     if not refresh_token:

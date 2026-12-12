@@ -287,6 +287,28 @@ class TestAlertProcessing:
             data = json.load(f)
         assert data["refresh_token"] == "new-rt"
 
+    @patch("main.time.sleep", side_effect=StopIteration)
+    @patch("main.MqttPublisher")
+    @patch("main.EcobeeClient")
+    def test_saved_token_wins_over_env(
+        self, MockClient, MockPub, mock_sleep, monkeypatch, tmp_path
+    ):
+        token_file = tmp_path / "token.json"
+        token_file.write_text(json.dumps({"refresh_token": "saved-rt"}))
+        monkeypatch.setenv("ECOBEE_API_KEY", "key")
+        monkeypatch.setenv("MQTT_HOST", "mqtt")
+        monkeypatch.setenv("ECOBEE_REFRESH_TOKEN", "stale-rt")
+        monkeypatch.setenv("TOKEN_FILE_PATH", str(token_file))
+        MockClient.return_value.refresh_token = "saved-rt"
+        MockClient.return_value.get_thermostats_with_alerts.return_value = []
+
+        from main import main
+
+        with pytest.raises(StopIteration):
+            main()
+
+        MockClient.assert_called_once_with("key", "saved-rt")
+
 
 # --- MQTT_PORT ---
 

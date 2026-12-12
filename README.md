@@ -9,7 +9,7 @@ Acknowledgement happens on the thermostat itself (or the ecobee app); the next p
 | Variable | Required | Default | Notes |
 |---|---|---|---|
 | `ECOBEE_API_KEY` | yes | | From your ecobee developer app (scope: Smart Read) |
-| `ECOBEE_REFRESH_TOKEN` | no | | Skip first-run PIN auth if you already have one |
+| `ECOBEE_REFRESH_TOKEN` | no | | Skip first-run PIN auth if you already have one. Ignored once the token file exists, since the token rotates on every use |
 | `MQTT_CA_CERT` | no | | Path to a CA certificate (PEM) to verify the broker against, for a private CA |
 | `MQTT_CLIENT_CERT` | no | | Path to a client certificate (PEM) for brokers that require one. Needs `MQTT_CLIENT_KEY` |
 | `MQTT_CLIENT_KEY` | no | | Path to the client certificate's private key (PEM, unencrypted) |
