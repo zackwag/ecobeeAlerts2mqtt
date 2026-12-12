@@ -168,6 +168,38 @@ class TestAlertProcessing:
         ]
         assert len(state_calls) >= 1
 
+    @pytest.mark.parametrize(
+        "reminders_only, expected", [("true", ["3130"]), ("", ["3130", "1026"])]
+    )
+    @patch("main.time.sleep", side_effect=StopIteration)
+    @patch("main.MqttPublisher")
+    @patch("main.EcobeeClient")
+    def test_reminders_only_skips_other_alerts(
+        self, MockClient, MockPub, mock_sleep, monkeypatch, reminders_only, expected
+    ):
+        monkeypatch.setenv("ECOBEE_API_KEY", "key")
+        monkeypatch.setenv("MQTT_HOST", "mqtt")
+        monkeypatch.setenv("ECOBEE_REFRESH_TOKEN", "rt")
+        monkeypatch.setenv("REMINDERS_ONLY", reminders_only)
+        MockClient.return_value.refresh_token = "rt"
+        MockClient.return_value.get_thermostats_with_alerts.return_value = [
+            {
+                "identifier": "t1",
+                "alerts": [
+                    {"acknowledgeRef": "ack-1", "alertNumber": 3130, "text": "Change filter"},
+                    {"acknowledgeRef": "ack-2", "alertNumber": 1026, "text": "Low battery"},
+                ],
+            }
+        ]
+
+        from main import main
+
+        with pytest.raises(StopIteration):
+            main()
+
+        keys = [c.args[2] for c in MockPub.return_value.publish_discovery.call_args_list]
+        assert keys == expected
+
     @patch("main.time.sleep", side_effect=StopIteration)
     @patch("main.MqttPublisher")
     @patch("main.EcobeeClient")

@@ -18,6 +18,8 @@ Env vars (all required unless noted):
   MQTT_TOPIC_PREFIX         optional, default "ecobeeAlerts2mqtt"
   MQTT_USERNAME             optional
   POLL_INTERVAL_SECONDS     optional, default 300
+  REMINDERS_ONLY            optional, default false; skip alerts that aren't
+                            maintenance reminders (low battery, sensor, etc.)
   TOKEN_FILE_PATH           optional, default "/data/ecobee_token.json"
 """
 
@@ -77,26 +79,26 @@ def _require_env(name: str) -> str:
     return value
 
 
-_TLS_TRUE = ("true", "1", "yes")
-_TLS_FALSE = ("false", "0", "no")
+_TRUE = ("true", "1", "yes")
+_FALSE = ("false", "0", "no")
 
 
 def _mqtt_tls_from_env(environ) -> dict | None:
     """Return paho tls_set() kwargs from the MQTT_TLS / MQTT_*_CERT / MQTT_CLIENT_KEY
     env vars, or None for plain TCP. Raises ValueError on a conflicting combination."""
     raw = environ.get("MQTT_TLS", "").strip().lower()
-    if raw and raw not in _TLS_TRUE + _TLS_FALSE:
+    if raw and raw not in _TRUE + _FALSE:
         raise ValueError(f"MQTT_TLS must be true or false, got {environ['MQTT_TLS']!r}")
     files = {
         name: environ.get(name) or None
         for name in ("MQTT_CA_CERT", "MQTT_CLIENT_CERT", "MQTT_CLIENT_KEY")
     }
     set_files = [name for name, path in files.items() if path]
-    if raw in _TLS_FALSE and set_files:
+    if raw in _FALSE and set_files:
         raise ValueError(f"MQTT_TLS is false but {', '.join(set_files)} is set")
     if bool(files["MQTT_CLIENT_CERT"]) != bool(files["MQTT_CLIENT_KEY"]):
         raise ValueError("MQTT_CLIENT_CERT and MQTT_CLIENT_KEY must be set together")
-    if raw not in _TLS_TRUE and not set_files:
+    if raw not in _TRUE and not set_files:
         return None
     return {
         "ca_certs": files["MQTT_CA_CERT"],
@@ -177,6 +179,7 @@ def main() -> None:
     mqtt_topic_prefix = os.environ.get("MQTT_TOPIC_PREFIX", "ecobeeAlerts2mqtt")
     poll_interval_seconds = int(os.environ.get("POLL_INTERVAL_SECONDS", "300"))
     token_file_path = os.environ.get("TOKEN_FILE_PATH", "/data/ecobee_token.json")
+    reminders_only = os.environ.get("REMINDERS_ONLY", "").strip().lower() in _TRUE
     try:
         mqtt_tls = _mqtt_tls_from_env(os.environ)
     except ValueError as exc:
@@ -236,6 +239,8 @@ def main() -> None:
                 if not ack_ref:
                     continue
                 alert_number = alert.get("alertNumber")
+                if reminders_only and alert_number not in _REMINDER_NAMES:
+                    continue
                 reminder_key = (
                     str(alert_number) if alert_number is not None else alert.get("text", "")
                 )
