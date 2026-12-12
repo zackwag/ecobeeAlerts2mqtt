@@ -4,6 +4,12 @@ Polls ecobee for thermostat alerts/reminders (filter change, maintenance, etc.) 
 
 Acknowledgement happens on the thermostat itself (or the ecobee app); the next poll picks up that the alert cleared and flips the sensor off.
 
+## Run as a Home Assistant App
+
+On Home Assistant OS or Supervised, you can run ecobeeAlerts2mqtt as an app (formerly add-on) instead of a separate container. Add `https://github.com/zackwag/ha-addons` under Settings → Apps → App store → ⋮ → Repositories, then install **EcobeeAlerts2MQTT**. The options match the env vars below, lowercased, except for MQTT TLS and `TOKEN_FILE_PATH`. The first-run PIN shows up in the app's Log tab.
+
+If you're moving from the container, stop it, then copy `refresh_token` from its `/data/ecobee_token.json` into the app's `ecobee_refresh_token` option so you don't have to authorize again.
+
 ## Env vars
 
 | Variable | Required | Default | Notes |

@@ -6,6 +6,7 @@ import pytest
 from main import (
     _EQUIPMENT_TYPE_TO_ALERT_NUMBER,
     _REMINDER_NAMES,
+    _load_addon_options,
     _load_token,
     _mqtt_tls_from_env,
     _require_env,
@@ -29,6 +30,39 @@ class TestRequireEnv:
         monkeypatch.setenv("EMPTY_KEY", "")
         with pytest.raises(SystemExit):
             _require_env("EMPTY_KEY")
+
+
+# --- _load_addon_options ---
+
+
+class TestLoadAddonOptions:
+    def test_missing_file_is_noop(self, tmp_path):
+        environ = {}
+        _load_addon_options(environ, str(tmp_path / "missing.json"))
+        assert environ == {}
+
+    def test_maps_options_to_env(self, tmp_path):
+        options = tmp_path / "options.json"
+        options.write_text(
+            json.dumps(
+                {
+                    "ecobee_api_key": "key",
+                    "mqtt_host": "core-mosquitto",
+                    "mqtt_port": 1883,
+                    "mqtt_tls": False,
+                    "mqtt_username": "",
+                    "ecobee_refresh_token": None,
+                }
+            )
+        )
+        environ = {"MQTT_HOST": "already-set"}
+        _load_addon_options(environ, str(options))
+        assert environ == {
+            "ECOBEE_API_KEY": "key",
+            "MQTT_HOST": "already-set",
+            "MQTT_PORT": "1883",
+            "MQTT_TLS": "false",
+        }
 
 
 # --- _load_token / _save_token ---
