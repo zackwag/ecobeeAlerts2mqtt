@@ -27,6 +27,7 @@ If you're moving from the container, stop it, then copy `refresh_token` from its
 | `MQTT_TOPIC_PREFIX` | no | `ecobeeAlerts2mqtt` | |
 | `MQTT_USERNAME` | no | | |
 | `POLL_INTERVAL_SECONDS` | no | `300` | |
+| `REMINDERS_ONLY` | no | `false` | Only publish maintenance reminders (filter, HVAC, UV lamp, etc.), skipping alerts like a sensor's low battery |
 | `TOKEN_FILE_PATH` | no | `/data/ecobee_token.json` | Mount `/data` as a volume so the refresh token survives restarts |
 
 ### TLS
