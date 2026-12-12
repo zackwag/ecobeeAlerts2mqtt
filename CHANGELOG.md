@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/zackwag/ecobeeAlerts2mqtt/compare/v1.4.0...v1.5.0) (2026-12-12)
+
+
+### Features
+
+* REMINDERS_ONLY option to skip non-reminder alerts ([#35](https://github.com/zackwag/ecobeeAlerts2mqtt/issues/35)) ([f1163c0](https://github.com/zackwag/ecobeeAlerts2mqtt/commit/f1163c02c2e54bf55f4b028ec342034abc9daf16))
+
 ## [1.4.0](https://github.com/zackwag/ecobeeAlerts2mqtt/compare/v1.3.0...v1.4.0) (2026-12-12)
 
 
