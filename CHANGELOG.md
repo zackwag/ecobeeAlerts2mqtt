@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.0](https://github.com/zackwag/ecobeeAlerts2mqtt/compare/v1.3.0...v1.4.0) (2026-12-12)
+
+
+### Features
+
+* support running as a Home Assistant app ([#33](https://github.com/zackwag/ecobeeAlerts2mqtt/issues/33)) ([1fc25b7](https://github.com/zackwag/ecobeeAlerts2mqtt/commit/1fc25b764fc6a973317fc8ed06dce828729d6c1c))
+
+
+### Bug Fixes
+
+* prefer the saved token file over ECOBEE_REFRESH_TOKEN ([#32](https://github.com/zackwag/ecobeeAlerts2mqtt/issues/32)) ([2487103](https://github.com/zackwag/ecobeeAlerts2mqtt/commit/248710371e09891d4fd9cf20cf2344f88156906f))
+
 ## [1.3.0](https://github.com/zackwag/ecobeeAlerts2mqtt/compare/v1.2.2...v1.3.0) (2026-11-29)
 
 
